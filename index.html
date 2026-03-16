@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>イベント参加受付</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    :root{
+      --primary:#2563eb;--primary-d:#1d4ed8;--success:#16a34a;--warning:#d97706;
+      --danger:#dc2626;--bg:#f1f5f9;--surface:#fff;--border:#e2e8f0;
+      --text:#1e293b;--text-sub:#64748b;--radius:12px;--shadow:0 2px 12px rgba(0,0,0,.08);
+    }
+    body{font-family:'Segoe UI','Hiragino Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+    /* ヘッダー */
+    .header{background:var(--primary);color:#fff;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+    .header__title{font-size:1.05rem;font-weight:700;}
+    .header__nav{display:flex;align-items:center;gap:8px;}
+    .header__btn{background:rgba(255,255,255,.15);border:none;color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:600;}
+    .header__btn:hover{background:rgba(255,255,255,.25);}
+
+    /* メイン */
+    .main{padding:28px 16px;}
+    .container{max-width:860px;margin:0 auto;}
+
+    /* カード */
+    .card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;margin-bottom:20px;border:1px solid var(--border);}
+
+    /* イベントグリッド */
+    .event-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;}
+    .event-card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border);overflow:hidden;transition:transform .2s,box-shadow .2s;cursor:pointer;}
+    .event-card:hover{transform:translateY(-3px);box-shadow:0 6px 20px rgba(0,0,0,.12);}
+    .event-card__header{background:linear-gradient(135deg,var(--primary),#7c3aed);color:#fff;padding:16px 20px;}
+    .event-card__name{font-size:1.05rem;font-weight:700;margin-bottom:4px;}
+    .event-card__date{font-size:.8rem;opacity:.85;}
+    .event-card__body{padding:16px 20px;}
+    .event-card__row{display:flex;justify-content:space-between;font-size:.875rem;margin-bottom:8px;}
+    .event-card__label{color:var(--text-sub);}
+    .event-card__value{font-weight:600;}
+
+    /* バッジ */
+    .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.75rem;font-weight:700;}
+    .badge-free  {background:#dcfce7;color:#16a34a;}
+    .badge-paid  {background:#fef9c3;color:#a16207;}
+    .badge-full  {background:#fee2e2;color:#dc2626;}
+
+    /* ランクバッジ */
+    .rank{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:.9rem;}
+    .rank-new     {color:#64748b;}
+    .rank-bronze  {color:#92400e;}
+    .rank-silver  {color:#475569;}
+    .rank-gold    {color:#a16207;}
+    .rank-platinum{color:#7c3aed;}
+
+    /* ボタン */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;border:none;transition:all .2s;}
+    .btn-primary{background:var(--primary);color:#fff;}
+    .btn-primary:hover{background:var(--primary-d);}
+    .btn-outline{background:transparent;border:2px solid var(--primary);color:var(--primary);}
+    .btn-outline:hover{background:var(--primary);color:#fff;}
+    .btn-success{background:var(--success);color:#fff;}
+    .btn-sm{padding:6px 14px;font-size:.8rem;}
+    .btn-full{width:100%;}
+    .btn-lg{padding:13px 24px;font-size:1rem;}
+    .btn:disabled{opacity:.5;cursor:not-allowed;}
+
+    /* フォーム */
+    .form-group{margin-bottom:18px;}
+    .form-label{display:block;font-size:.875rem;font-weight:600;color:var(--text-sub);margin-bottom:6px;}
+    .form-control{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:.95rem;outline:none;transition:border-color .2s,box-shadow .2s;}
+    .form-control:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.12);}
+    .form-control.error{border-color:var(--danger);}
+
+    /* アラート */
+    .alert{padding:12px 16px;border-radius:8px;font-size:.9rem;margin-bottom:16px;}
+    .alert-success{background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;}
+    .alert-danger {background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;}
+    .alert-info   {background:#f0f9ff;border:1px solid #bae6fd;color:#0369a1;}
+    .alert-warning{background:#fffbeb;border:1px solid #fde68a;color:#b45309;}
+
+    /* スピナー */
+    .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite;margin:24px auto;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .loading-text{text-align:center;color:var(--text-sub);margin-top:8px;}
+
+    /* QRチケット */
+    .ticket{border:2px dashed var(--border);border-radius:var(--radius);padding:24px;text-align:center;margin:20px 0;}
+    .ticket__title{font-size:.95rem;font-weight:700;margin-bottom:16px;}
+    .ticket__id{font-size:.75rem;color:var(--text-sub);font-family:monospace;word-break:break-all;margin-top:10px;}
+    #qr-canvas{display:flex;justify-content:center;margin:0 auto;}
+
+    /* プロフィールカード */
+    .profile-card{background:linear-gradient(135deg,var(--primary),#7c3aed);border-radius:var(--radius);padding:20px 24px;color:#fff;margin-bottom:20px;}
+    .profile-card__name{font-size:1.3rem;font-weight:800;margin-bottom:4px;}
+    .profile-card__email{font-size:.875rem;opacity:.85;margin-bottom:12px;}
+    .profile-card__stats{display:flex;gap:20px;}
+    .profile-stat{text-align:center;}
+    .profile-stat__num{font-size:1.5rem;font-weight:800;}
+    .profile-stat__label{font-size:.75rem;opacity:.8;}
+
+    /* 履歴テーブル */
+    .table-wrap{overflow-x:auto;}
+    table{width:100%;border-collapse:collapse;font-size:.875rem;}
+    th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);}
+    th{background:#f8fafc;font-weight:700;color:var(--text-sub);}
+    tr:hover>td{background:#f8fafc;}
+
+    /* タブ */
+    .tabs{display:flex;border-bottom:2px solid var(--border);margin-bottom:20px;}
+    .tab-btn{padding:10px 20px;border:none;background:none;font-size:.9rem;font-weight:600;color:var(--text-sub);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;}
+    .tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);}
+
+    /* イベント詳細モーダル */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px;}
+    .modal{background:var(--surface);border-radius:var(--radius);max-width:520px;width:100%;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:slideUp .2s ease;}
+    @keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+    .modal__header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+    .modal__title{font-size:1.1rem;font-weight:700;}
+    .modal__close{background:none;border:none;cursor:pointer;font-size:1.4rem;color:var(--text-sub);line-height:1;}
+
+    /* 支払い説明 */
+    .payment-box{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:14px 16px;margin-bottom:16px;font-size:.875rem;}
+    .payment-box h4{color:#92400e;margin-bottom:6px;}
+    .payment-box p{color:#78350f;line-height:1.7;}
+
+    /* ページ切り替えアニメ */
+    .page{display:none;animation:fadeIn .2s ease;}
+    .page.active{display:block;}
+    @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+
+    @media(max-width:600px){
+      .event-grid{grid-template-columns:1fr;}
+      .main{padding:20px 12px;}
+      .card{padding:16px;}
+    }
+  </style>
+</head>
+<body>
+
+<header class="header">
+  <span class="header__title" id="header-title">🎉 イベント参加受付</span>
+  <nav class="header__nav">
+    <button class="header__btn" id="btn-mypage" onclick="showMyPage()" style="display:none;">👤 マイページ</button>
+    <button class="header__btn" id="btn-back"   onclick="showEventList()" style="display:none;">← 一覧に戻る</button>
+  </nav>
+</header>
+
+<!-- ===== イベント一覧ページ ===== -->
+<div id="page-events" class="page active">
+  <div class="main">
+    <div class="container">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h1 style="font-size:1.4rem;font-weight:800;">開催中のイベント</h1>
+      </div>
+      <p style="color:var(--text-sub);margin-bottom:24px;" id="event-subtitle"></p>
+      <div id="alert-events"></div>
+      <div id="event-list">
+        <div class="spinner"></div>
+        <p class="loading-text">読み込み中…</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 登録ページ ===== -->
+<div id="page-register" class="page">
+  <div class="main">
+    <div class="container" style="max-width:560px;">
+
+      <!-- イベント情報 -->
+      <div id="reg-event-info"></div>
+
+      <!-- 登録フォーム -->
+      <div class="card" id="reg-form-card">
+        <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:16px;">参加登録</h2>
+        <div id="reg-alert"></div>
+        <div id="reg-form">
+          <div class="form-group">
+            <label class="form-label">お名前</label>
+            <input id="inp-name" class="form-control" type="text" placeholder="山田 太郎" autocomplete="name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">メールアドレス</label>
+            <input id="inp-email" class="form-control" type="email" placeholder="example@email.com" autocomplete="email">
+          </div>
+          <div id="payment-info"></div>
+          <button id="btn-submit" class="btn btn-primary btn-full btn-lg">登録する</button>
+          <p style="font-size:.8rem;color:var(--text-sub);text-align:center;margin-top:12px;">
+            登録後、QRチケットをメールでお送りします
+          </p>
+        </div>
+
+        <!-- 登録完了 -->
+        <div id="reg-result" style="display:none;"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ===== マイページ ===== -->
+<div id="page-mypage" class="page">
+  <div class="main">
+    <div class="container" style="max-width:640px;">
+      <div id="mypage-content">
+        <!-- メール入力 -->
+        <div class="card" id="mypage-lookup">
+          <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:8px;">👤 マイページ</h2>
+          <p style="color:var(--text-sub);font-size:.875rem;margin-bottom:16px;">
+            登録時のメールアドレスを入力してください
+          </p>
+          <div id="mypage-alert"></div>
+          <div style="display:flex;gap:8px;">
+            <input id="mypage-email" class="form-control" type="email" placeholder="example@email.com">
+            <button class="btn btn-primary" onclick="loadMyPage()">確認</button>
+          </div>
+        </div>
+
+        <!-- プロフィール・履歴（ログイン後） -->
+        <div id="mypage-data" style="display:none;">
+          <div class="profile-card" id="profile-card"></div>
+          <div class="card">
+            <div class="tabs">
+              <button class="tab-btn active" onclick="switchMyTab('history')">📋 参加履歴</button>
+              <button class="tab-btn" onclick="switchMyTab('registrations')">🎫 登録中のイベント</button>
+            </div>
+            <div id="my-history" class="tab-content"></div>
+            <div id="my-registrations" class="tab-content" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbw94iJOYloTfXOeOONgwyP3MlTXOBolUdSCFO57NyfYDr-0ISYMTLwntsQxinj5c8CsFA/exec';
+
+  // ============================================================
+  // API
+  // ============================================================
+  async function api(action, params) {
+    params = params || {};
+    const res = await fetch(GAS_URL, {
+      method:'POST', redirect:'follow',
+      headers:{'Content-Type':'text/plain'},
+      body: JSON.stringify(Object.assign({action}, params)),
+    });
+    const json = await res.json();
+    if (!json.success) throw new Error(json.error || 'エラー');
+    return json.data;
+  }
+
+  // ============================================================
+  // ユーティリティ
+  // ============================================================
+  function esc(s) {
+    return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function formatPrice(price, type) {
+    if (type==='FREE'||Number(price)===0) return '<span class="badge badge-free">無料</span>';
+    return '<span class="badge badge-paid">¥'+Number(price).toLocaleString()+'</span>';
+  }
+
+  const RANK_LABEL = {New:'🌱 New',Bronze:'🥉 Bronze',Silver:'🥈 Silver',Gold:'🥇 Gold',Platinum:'💎 Platinum'};
+  const RANK_CLASS = {New:'rank-new',Bronze:'rank-bronze',Silver:'rank-silver',Gold:'rank-gold',Platinum:'rank-platinum'};
+
+  function rankBadge(rank) {
+    return '<span class="rank '+(RANK_CLASS[rank]||'rank-new')+'">'+(RANK_LABEL[rank]||rank)+'</span>';
+  }
+
+  function payLabel(status) {
+    const map = {FREE:'無料',UNPAID:'未払い',PAYPAY_PENDING:'PayPay確認待ち',PAYPAY_PAID:'PayPay支払済',CASH:'現金払い'};
+    return map[status]||status;
+  }
+
+  // ============================================================
+  // ページ切り替え
+  // ============================================================
+  let currentEvent = null;
+
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function showEventList() {
+    showPage('page-events');
+    document.getElementById('header-title').textContent = '🎉 イベント参加受付';
+    document.getElementById('btn-back').style.display   = 'none';
+    document.getElementById('btn-mypage').style.display = 'inline-flex';
+    loadEvents();
+  }
+
+  function showRegisterPage(event) {
+    currentEvent = event;
+    showPage('page-register');
+    document.getElementById('header-title').textContent = '参加登録';
+    document.getElementById('btn-back').style.display   = 'inline-flex';
+    document.getElementById('btn-mypage').style.display = 'none';
+    renderRegisterPage(event);
+  }
+
+  function showMyPage() {
+    showPage('page-mypage');
+    document.getElementById('header-title').textContent = '👤 マイページ';
+    document.getElementById('btn-back').style.display   = 'inline-flex';
+    document.getElementById('btn-mypage').style.display = 'none';
+  }
+
+  // ============================================================
+  // イベント一覧
+  // ============================================================
+  async function loadEvents() {
+    const listEl = document.getElementById('event-list');
+    listEl.innerHTML = '<div class="spinner"></div><p class="loading-text">読み込み中…</p>';
+    try {
+      const events = await api('getEvents');
+      if (!events||!events.length) {
+        listEl.innerHTML = '<div class="alert alert-info">現在公開中のイベントはありません。</div>';
+        return;
+      }
+      document.getElementById('event-subtitle').textContent = events.length + ' 件のイベント';
+
+      const grid = document.createElement('div');
+      grid.className = 'event-grid';
+
+      events.forEach(ev => {
+        const isFull = Number(ev.registrationCount||0) >= Number(ev.Capacity);
+        const card   = document.createElement('div');
+        card.className = 'event-card';
+        card.innerHTML =
+          '<div class="event-card__header">' +
+            '<div class="event-card__name">'+esc(ev.EventName)+'</div>' +
+            '<div class="event-card__date">📅 '+esc(ev.Date)+'</div>' +
+          '</div>' +
+          '<div class="event-card__body">' +
+            '<div class="event-card__row"><span class="event-card__label">📍 会場</span><span class="event-card__value">'+esc(ev.Location)+'</span></div>' +
+            '<div class="event-card__row"><span class="event-card__label">💴 参加費</span><span class="event-card__value">'+formatPrice(ev.Price,ev.PaymentType)+'</span></div>' +
+            '<div class="event-card__row"><span class="event-card__label">👥 残席</span><span class="event-card__value">'+(isFull?'<span class="badge badge-full">満席</span>':(Number(ev.Capacity)-Number(ev.registrationCount||0))+'席')+'</span></div>' +
+            (isFull
+              ? '<div style="text-align:center;padding:10px 0;color:var(--danger);font-weight:700;">🚫 満席</div>'
+              : '<button class="btn btn-primary btn-full" onclick="event.stopPropagation()">参加登録</button>'
+            ) +
+          '</div>';
+
+        if (!isFull) {
+          card.querySelector('.btn-primary').addEventListener('click', e => {
+            e.stopPropagation();
+            showRegisterPage(ev);
+          });
+        }
+        grid.appendChild(card);
+      });
+
+      listEl.innerHTML = '';
+      listEl.appendChild(grid);
+    } catch(err) {
+      document.getElementById('event-list').innerHTML =
+        '<div class="alert alert-danger">'+esc(err.message)+'</div>';
+    }
+  }
+
+  // ============================================================
+  // 登録ページ
+  // ============================================================
+  function renderRegisterPage(ev) {
+    // イベント情報
+    document.getElementById('reg-event-info').innerHTML =
+      '<div style="background:linear-gradient(135deg,#f0f4ff,#faf5ff);border-radius:10px;padding:16px 20px;margin-bottom:20px;border:1px solid #e0e7ff;">' +
+        '<h3 style="font-size:1.1rem;font-weight:700;color:var(--primary);margin-bottom:8px;">'+esc(ev.EventName)+'</h3>' +
+        '<p style="font-size:.875rem;color:var(--text-sub);line-height:1.9;">' +
+          '📅 '+esc(ev.Date)+'<br>📍 '+esc(ev.Location)+'<br>' +
+          '💴 '+(Number(ev.Price)===0?'無料':'¥'+Number(ev.Price).toLocaleString()) +
+        '</p>' +
+      '</div>';
+
+    // 支払い説明
+    const payInfoEl = document.getElementById('payment-info');
+    payInfoEl.innerHTML = '';
+    if (ev.PaymentType !== 'FREE') {
+      let html = '<div class="payment-box">';
+      if (ev.PaymentType==='PAYPAY'||ev.PaymentType==='PAYPAY_OR_CASH')
+        html += '<h4>💳 PayPay 払いについて</h4><p>登録後にPayPay QRをメールでお送りします。<br>イベント前日までにお支払いください。</p>';
+      if (ev.PaymentType==='CASH')
+        html += '<h4>💵 現金払いについて</h4><p>当日受付にてお支払いください（¥'+Number(ev.Price).toLocaleString()+'）。</p>';
+      if (ev.PaymentType==='PAYPAY_OR_CASH')
+        html += '<p style="margin-top:8px;">※ 当日現金払いも可能です。</p>';
+      html += '</div>';
+      payInfoEl.innerHTML = html;
+    }
+
+    // フォームリセット
+    document.getElementById('inp-name').value  = '';
+    document.getElementById('inp-email').value = '';
+    document.getElementById('reg-alert').innerHTML = '';
+    document.getElementById('reg-form').style.display   = 'block';
+    document.getElementById('reg-result').style.display = 'none';
+    document.getElementById('btn-submit').disabled = false;
+    document.getElementById('btn-submit').textContent = '登録する';
+  }
+
+  // 登録ボタン
+  document.getElementById('btn-submit').addEventListener('click', async () => {
+    const alertEl = document.getElementById('reg-alert');
+    const nameEl  = document.getElementById('inp-name');
+    const emailEl = document.getElementById('inp-email');
+    alertEl.innerHTML = '';
+
+    // バリデーション
+    let valid = true;
+    [nameEl, emailEl].forEach(el => el.classList.remove('error'));
+    if (!nameEl.value.trim())  { nameEl.classList.add('error');  valid = false; }
+    if (!emailEl.value.trim()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailEl.value)) {
+      emailEl.classList.add('error'); valid = false;
+    }
+    if (!valid) { alertEl.innerHTML='<div class="alert alert-danger">お名前とメールアドレスを正しく入力してください。</div>'; return; }
+
+    document.getElementById('btn-submit').disabled = true;
+    document.getElementById('btn-submit').textContent = '登録中…';
+
+    try {
+      const result = await api('registerParticipant', {
+        name:    nameEl.value.trim(),
+        email:   emailEl.value.trim(),
+        phone:   '',
+        eventId: currentEvent.EventID,
+      });
+      showRegisterSuccess(result);
+    } catch(err) {
+      document.getElementById('btn-submit').disabled  = false;
+      document.getElementById('btn-submit').textContent = '登録する';
+      if (err.message==='FULL')
+        alertEl.innerHTML = '<div class="alert alert-warning">🚫 満席のため登録できません。</div>';
+      else if (err.message==='ALREADY_REGISTERED')
+        alertEl.innerHTML = '<div class="alert alert-info">ℹ️ すでに登録済みです。</div>';
+      else
+        alertEl.innerHTML = '<div class="alert alert-danger">'+esc(err.message)+'</div>';
+    }
+  });
+
+  function showRegisterSuccess(result) {
+    document.getElementById('reg-form').style.display   = 'none';
+    document.getElementById('reg-result').style.display = 'block';
+
+    let payHtml = '';
+    if (result.paymentStatus==='PAYPAY_PENDING')
+      payHtml = '<div class="payment-box"><h4>💳 PayPay でお支払いください</h4><p>管理者から別途ご案内します。</p></div>';
+    else if (result.paymentStatus==='CASH')
+      payHtml = '<div class="alert alert-info">💵 当日受付にて現金でお支払いください。</div>';
+
+    document.getElementById('reg-result').innerHTML =
+      '<div class="alert alert-success">✅ 登録が完了しました！チケットをメールで送信しました。</div>' +
+      '<div class="ticket">' +
+        '<p class="ticket__title">🎫 QR チケット</p>' +
+        '<div id="qr-canvas"></div>' +
+        '<p class="ticket__id">'+esc(result.qrData)+'</p>' +
+      '</div>' +
+      payHtml +
+      '<div style="background:#f8fafc;border-radius:8px;padding:14px;font-size:.875rem;margin-bottom:16px;">' +
+        '<strong>登録情報</strong><br>' +
+        '名前：'+esc(result.participant.Name)+'<br>' +
+        'ランク：'+rankBadge(result.participant.Rank) +
+      '</div>' +
+      '<button class="btn btn-outline btn-full" onclick="showEventList()">← イベント一覧に戻る</button>';
+
+    // QR描画
+    new QRCode(document.getElementById('qr-canvas'), {
+      text: result.qrData, width:220, height:220,
+      colorDark:'#000000', colorLight:'#ffffff',
+    });
+  }
+
+  // ============================================================
+  // マイページ
+  // ============================================================
+  async function loadMyPage() {
+    const email   = document.getElementById('mypage-email').value.trim();
+    const alertEl = document.getElementById('mypage-alert');
+    alertEl.innerHTML = '';
+
+    if (!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      alertEl.innerHTML = '<div class="alert alert-danger">メールアドレスを正しく入力してください。</div>';
+      return;
+    }
+
+    try {
+      // 参加者情報取得
+      const participants = await api('getParticipants', { query: email });
+      const participant  = participants.find(p => p.Email.toLowerCase() === email.toLowerCase());
+
+      if (!participant) {
+        alertEl.innerHTML = '<div class="alert alert-warning">このメールアドレスでの登録は見つかりませんでした。</div>';
+        return;
+      }
+
+      // 登録一覧取得
+      const allRegs = await api('getAllRegistrations', {});
+      const myRegs  = allRegs.filter(r => r.ParticipantID === participant.ParticipantID);
+
+      // イベント情報取得
+      const stats  = await api('getStats');
+      const events = stats.eventStats || [];
+
+      document.getElementById('mypage-lookup').style.display = 'none';
+      document.getElementById('mypage-data').style.display   = 'block';
+
+      // プロフィールカード
+      document.getElementById('profile-card').innerHTML =
+        '<div class="profile-card__name">'+esc(participant.Name)+'</div>' +
+        '<div class="profile-card__email">'+esc(participant.Email)+'</div>' +
+        '<div class="profile-card__stats">' +
+          '<div class="profile-stat"><div class="profile-stat__num">'+esc(participant.TotalEvents||0)+'</div><div class="profile-stat__label">参加回数</div></div>' +
+          '<div class="profile-stat"><div class="profile-stat__num">'+RANK_LABEL[participant.Rank]+'</div><div class="profile-stat__label">現在のランク</div></div>' +
+        '</div>';
+
+      // 登録中イベント
+      renderMyRegistrations(myRegs, events);
+
+      // 参加履歴
+      renderMyHistory(myRegs, events);
+
+    } catch(err) {
+      alertEl.innerHTML = '<div class="alert alert-danger">'+esc(err.message)+'</div>';
+    }
+  }
+
+  function renderMyRegistrations(myRegs, events) {
+    const el = document.getElementById('my-registrations');
+    if (!myRegs.length) { el.innerHTML = '<div class="alert alert-info">登録中のイベントはありません。</div>'; return; }
+
+    const payMap   = {FREE:'無料',UNPAID:'未払い',PAYPAY_PENDING:'PayPay確認待ち',PAYPAY_PAID:'PayPay支払済',CASH:'現金払い'};
+    const checkinMap = {TRUE:'✅ 入場済み',FALSE:'未入場'};
+
+    let html = '';
+    myRegs.forEach(r => {
+      const ev = events.find(e => e.EventID === r.EventID);
+      html +=
+        '<div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px;">' +
+          '<div style="font-weight:700;font-size:1rem;margin-bottom:8px;">'+esc(ev?ev.EventName:r.EventID)+'</div>' +
+          '<div style="font-size:.875rem;color:var(--text-sub);line-height:1.8;">' +
+            (ev?'📅 '+esc(ev.Date)+'<br>':'') +
+            '💴 '+esc(payMap[r.PaymentStatus]||r.PaymentStatus)+'<br>' +
+            '✅ '+esc(checkinMap[r.CheckinStatus]||r.CheckinStatus) +
+          '</div>' +
+          '<details style="margin-top:10px;">' +
+            '<summary style="font-size:.8rem;color:var(--primary);cursor:pointer;">🎫 QRチケットを表示</summary>' +
+            '<div style="text-align:center;padding:12px 0;">' +
+              '<div id="qr-my-'+esc(r.RegistrationID)+'"></div>' +
+              '<p style="font-size:.75rem;color:var(--text-sub);font-family:monospace;word-break:break-all;margin-top:6px;">'+esc(r.QR)+'</p>' +
+            '</div>' +
+          '</details>' +
+        '</div>';
+    });
+    el.innerHTML = html;
+
+    // QRコード描画
+    myRegs.forEach(r => {
+      const el = document.getElementById('qr-my-'+r.RegistrationID);
+      if (el && r.QR) {
+        new QRCode(el, { text:r.QR, width:180, height:180, colorDark:'#000', colorLight:'#fff' });
+      }
+    });
+  }
+
+  function renderMyHistory(myRegs, events) {
+    const el = document.getElementById('my-history');
+    const checkedIn = myRegs.filter(r => r.CheckinStatus === 'TRUE');
+    if (!checkedIn.length) { el.innerHTML = '<div class="alert alert-info">まだ参加履歴がありません。</div>'; return; }
+
+    let html = '<div class="table-wrap"><table><thead><tr><th>イベント名</th><th>開催日</th><th>状態</th></tr></thead><tbody>';
+    checkedIn.forEach(r => {
+      const ev = events.find(e => e.EventID === r.EventID);
+      html += '<tr>' +
+        '<td><strong>'+esc(ev?ev.EventName:r.EventID)+'</strong></td>' +
+        '<td>'+esc(ev?ev.Date:'—')+'</td>' +
+        '<td>✅ 参加済み</td>' +
+        '</tr>';
+    });
+    html += '</tbody></table></div>';
+    el.innerHTML = html;
+  }
+
+  function switchMyTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.style.display='none');
+    document.getElementById('my-'+tab).style.display = 'block';
+    event.target.classList.add('active');
+  }
+
+  document.getElementById('mypage-email').addEventListener('keydown', e => {
+    if (e.key==='Enter') loadMyPage();
+  });
+
+  // ============================================================
+  // 初期化
+  // ============================================================
+  document.getElementById('btn-mypage').style.display = 'inline-flex';
+  loadEvents();
+</script>
+</body>
+</html>
